@@ -1,10 +1,10 @@
 <div class="chat-container">
   <header class="chat-header">
     <div class="header-brand">
-      <div class="brand-badge" aria-hidden="true">🕵️</div>
+      <div class="brand-badge" aria-hidden="true">🌯</div>
       <div>
         <h1>Inspecteur Turing</h1>
-        <div class="status-row"><span class="status-text">Brigade des imposteurs numériques</span></div>
+        <div class="status-row"><span class="status-text">DeliWrapp &amp; Co · brigade des imposteurs numériques</span></div>
       </div>
     </div>
     <div class="header-actions">
@@ -21,7 +21,7 @@
       <div class="meter" title="Niveau de suspicion du détective">
         <div class="meter-fill" [class.ai]="isAiLean()" [style.width.%]="suspicion()"></div>
       </div>
-      <span>Suspicion {{ suspicion() }}%</span>
+      <span class="suspicion-label">{{ isAiLean() ? '🤖' : '🧑' }} Suspicion {{ suspicion() }}%</span>
     </div>
   }
 
@@ -29,7 +29,7 @@
     @for (msg of messages(); track msg.id) {
       <div class="message" [class.me]="msg.kind === 'me'" [class.sys]="msg.kind === 'sys'">
         @if (msg.kind !== 'sys') {
-          <div class="message-avatar">{{ msg.kind === 'me' ? 'U' : '🕵️' }}</div>
+          <div class="message-avatar" aria-hidden="true">{{ msg.kind === 'me' ? 'U' : '🕵️' }}</div>
         }
         <div class="message-bubble">{{ msg.text }}</div>
       </div>
@@ -62,8 +62,11 @@
 
     @if (!started()) {
       <div class="start-box">
+        <div class="hero-emoji" aria-hidden="true">🕵️‍♂️</div>
+        <h2>Es-tu humain… ou une IA déguisée ?</h2>
+        <p>L’inspecteur te soupçonne. Convaincs-le en 5 à 8 réponses.</p>
         <button type="button" class="primary-button" [disabled]="busy()" (click)="start()">🔎 Commencer l'interrogatoire</button>
-        <p>5 à 8 réponses · réponds toi-même ou fais répondre une IA pour le tromper.</p>
+        <p class="hint">Réponds toi-même ou fais répondre une IA pour le tromper.</p>
       </div>
     }
   </div>
