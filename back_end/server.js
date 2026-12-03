@@ -2,6 +2,7 @@ const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const axios = require('axios');
+const { createDetectiveRouter } = require('./detective');
 // Charge toujours le .env situé à côté de server.js, peu importe d'où on lance node
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 
@@ -309,6 +310,32 @@ async function handleChat(req, res) {
   }
 }
 
+/**
+ * Appel de complétion générique pour le détective.
+ * Retourne null si aucune clé n'est configurée (le détective bascule alors en mode hors-ligne).
+ */
+async function complete(req, messages, { temperature = 0.8, maxTokens = 400 } = {}) {
+  const apiKey = resolveApiKey(req);
+  if (!apiKey) return null;
+  const provider = PROVIDERS[detectProvider(apiKey)];
+  const requested = typeof req.body?.model === 'string' ? req.body.model.trim() : '';
+  const model = requested && provider.isCompatibleModel(requested) ? requested : provider.defaultModel;
+  const response = await axios.post(
+    `${provider.base}/chat/completions`,
+    { model, messages, temperature, max_tokens: maxTokens },
+    {
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      timeout: 30000,
+    }
+  );
+  const content = response.data?.choices?.[0]?.message?.content;
+  if (typeof content !== 'string') throw new Error('Réponse invalide du fournisseur');
+  return content;
+}
+
+app.use('/api/detective', createDetectiveRouter({ complete, isConfigured: (req) => !!resolveApiKey(req) }));
+app.use(express.static(path.join(__dirname, 'public')));
+
 app.get('/api/health', handleHealth);
 app.get('/api/models', handleModels);
 app.post('/api/chat', handleChat);
@@ -439,4 +466,5 @@ module.exports = {
   handleHealth,
   handleModels,
   handleChat,
+  complete,
 };

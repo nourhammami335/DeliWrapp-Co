@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inspecteur Turing – Es-tu une IA ?</title>
+<style>
+  :root { --bg:#0f1220; --card:#181c30; --line:#2a3050; --txt:#e8eaf6; --mut:#8b92b8; --acc:#ffcc4d; --ia:#ff5d73; --hu:#4ade80; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background: radial-gradient(circle at top, #1a2040, var(--bg)); color: var(--txt); min-height:100vh; display:flex; justify-content:center; }
+  main { width:100%; max-width:760px; display:flex; flex-direction:column; height:100vh; padding:16px; gap:12px; }
+  header { display:flex; align-items:center; gap:12px; }
+  header h1 { font-size:1.2rem; margin:0; }
+  header small { color:var(--mut); display:block; }
+  .avatar { font-size:2rem; }
+  .spacer { flex:1; }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--txt); padding:8px 14px; border-radius:10px; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--acc); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  button.primary { background:var(--acc); color:#1a1a1a; border-color:var(--acc); font-weight:600; }
+  .status { display:flex; gap:16px; align-items:center; font-size:.85rem; color:var(--mut); }
+  .bar { flex:1; height:8px; background:var(--card); border-radius:99px; overflow:hidden; border:1px solid var(--line); }
+  .bar > div { height:100%; width:0; transition: width .5s, background .5s; background:var(--acc); }
+  #chat { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:4px; }
+  .msg { max-width:85%; padding:10px 14px; border-radius:14px; line-height:1.45; white-space:pre-wrap; word-wrap:break-word; animation: pop .25s ease; }
+  .bot { background:var(--card); border:1px solid var(--line); align-self:flex-start; border-top-left-radius:4px; }
+  .me { background:#2d3a78; align-self:flex-end; border-top-right-radius:4px; }
+  .sys { align-self:center; color:var(--mut); font-size:.8rem; }
+  .typing { color:var(--mut); font-style:italic; }
+  @keyframes pop { from { transform:translateY(6px); opacity:0 } to { transform:none; opacity:1 } }
+  form { display:flex; gap:8px; }
+  textarea { flex:1; resize:none; font:inherit; color:var(--txt); background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px; }
+  textarea:focus { outline:2px solid var(--acc); }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; }
+  .verdict { border:2px solid var(--acc); background:var(--card); border-radius:16px; padding:16px; }
+  .verdict h2 { margin:0 0 6px; }
+  .verdict.ia h2 { color:var(--ia); } .verdict.humain h2 { color:var(--hu); }
+  .verdict ul { padding-left:18px; margin:8px 0; font-size:.9rem; }
+  .verdict li.ia::marker { color:var(--ia); } .verdict li.humain::marker { color:var(--hu); }
+  .punch { font-style:italic; color:var(--acc); margin-top:8px; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="avatar" aria-hidden="true">🕵️</div>
+    <div><h1>Inspecteur Turing</h1><small>Brigade des imposteurs numériques</small></div>
+    <div class="spacer"></div>
+    <button id="quit" class="hidden" title="Quitter l'interrogatoire (verdict immédiat)">🚪 Quitter</button>
+  </header>
+
+  <div class="status hidden" id="status">
+    <span id="progress">Réponse 0/0</span>
+    <div class="bar" title="Niveau de suspicion du détective"><div id="meter"></div></div>
+    <span id="suspicionTxt">Suspicion 50%</span>
+  </div>
+
+  <div id="chat" aria-live="polite"></div>
+
+  <div id="verdictBox"></div>
+
+  <div id="start" style="text-align:center">
+    <button id="startBtn" class="primary">🔎 Commencer l'interrogatoire</button>
+    <p style="color:var(--mut);font-size:.85rem">5 à 8 réponses · réponds toi-même ou fais répondre une IA pour le tromper.</p>
+  </div>
+
+  <div id="inputArea" class="hidden">
+    <form id="form">
+      <textarea id="answer" rows="2" maxlength="1500" placeholder="Ta réponse… (Entrée pour envoyer, Maj+Entrée pour une nouvelle ligne)" required></textarea>
+      <button class="primary" id="send" type="submit">Envoyer</button>
+    </form>
+    <div class="actions" style="margin-top:8px">
+      <button id="aiBtn" type="button" title="Une IA répond à ta place pour tenter de duper le détective">🤖 Laisser une IA répondre</button>
+    </div>
+  </div>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const chat = $('chat'), answer = $('answer'), sendBtn = $('send'), aiBtn = $('aiBtn');
+  let session = null, shownAt = 0, pasted = false, viaAi = false, busy = false;
+
+  function add(text, cls) {
+    const d = document.createElement('div');
+    d.className = 'msg ' + cls;
+    d.textContent = text;
+    chat.appendChild(d);
+    chat.scrollTop = chat.scrollHeight;
+    return d;
+  }
+  async function api(path, body) {
+    const r = await fetch('/api/detective/' + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'Erreur serveur (' + r.status + ')');
+    return data;
+  }
+  function setMeter(pct) {
+    $('meter').style.width = pct + '%';
+    $('meter').style.background = pct >= 50 ? 'var(--ia)' : 'var(--hu)';
+    $('suspicionTxt').textContent = 'Suspicion ' + pct + '%';
+  }
+  function setBusy(b) {
+    busy = b;
+    sendBtn.disabled = b; aiBtn.disabled = b; answer.disabled = b;
+    $('quit').disabled = b;
+  }
+  function resetInput() { answer.value = ''; pasted = false; viaAi = false; shownAt = Date.now(); }
+
+  $('startBtn').onclick = async () => {
+    chat.innerHTML = ''; $('verdictBox').innerHTML = '';
+    try {
+      session = await api('start');
+    } catch (e) { return add(e.message, 'sys'); }
+    $('start').classList.add('hidden');
+    ['inputArea', 'quit', 'status'].forEach((i) => $(i).classList.remove('hidden'));
+    $('progress').textContent = `Réponse 0/${session.maxTurns}`;
+    setMeter(50);
+    add(session.intro, 'bot');
+    add(session.question, 'bot');
+    if (!session.llmConfigured) add('Mode hors-ligne : aucune clé API configurée, le détective utilise ses heuristiques maison.', 'sys');
+    resetInput(); answer.focus();
+  };
+
+  async function submit() {
+    const text = answer.value.trim();
+    if (!text || busy) return;
+    const payload = { sessionId: session.sessionId, answer: text, elapsedMs: Date.now() - shownAt, pasted, viaAiButton: viaAi };
+    add(text, 'me');
+    setBusy(true);
+    const typing = add('L’inspecteur griffonne dans son carnet…', 'bot typing');
+    try {
+      const res = await api('answer', payload);
+      typing.remove();
+      add(res.reply, 'bot');
+      $('progress').textContent = `Réponse ${res.turn}/${res.maxTurns}`;
+      setMeter(res.suspicion);
+      if (res.done) return showVerdict(res.verdict);
+      resetInput();
+    } catch (e) {
+      typing.remove(); add(e.message, 'sys');
+    }
+    setBusy(false); answer.focus();
+  }
+
+  const form = $('form');
+  form.onsubmit = (e) => { e.preventDefault(); submit(); };
+  answer.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } });
+  answer.addEventListener('paste', () => { pasted = true; });
+
+  aiBtn.onclick = async () => {
+    setBusy(true);
+    const typing = add('Ton IA réfléchit…', 'sys');
+    try {
+      const r = await api('ai-answer', { sessionId: session.sessionId });
+      answer.value = r.answer; viaAi = true; pasted = true;
+    } catch (e) { add(e.message, 'sys'); }
+    typing.remove(); setBusy(false); answer.focus();
+  };
+
+  $('quit').onclick = async () => {
+    if (!confirm('Quitter l’interrogatoire ? Je rendrai mon verdict avec ce que j’ai.')) return;
+    setBusy(true);
+    try { showVerdict((await api('quit', { sessionId: session.sessionId })).verdict); }
+    catch (e) { add(e.message, 'sys'); setBusy(false); }
+  };
+
+  function showVerdict(v) {
+    ['inputArea', 'quit'].forEach((i) => $(i).classList.add('hidden'));
+    setMeter(v.suspicion);
+    const box = $('verdictBox');
+    box.innerHTML = '';
+    const el = document.createElement('div');
+    el.className = 'verdict ' + (v.label === 'IA' ? 'ia' : 'humain');
+    const h = document.createElement('h2');
+    h.textContent = v.label === 'IA' ? '🤖 Verdict : tu es une IA' : v.label === 'Humain' ? '🧑 Verdict : tu es humain' : '❓ Verdict : indéterminé';
+    const meta = document.createElement('small');
+    meta.textContent = `Suspicion ${v.suspicion}% · confiance ${v.confidence}%` + (v.quit ? ' · interrogatoire interrompu' : '');
+    const p = document.createElement('p'); p.textContent = v.summary;
+    el.append(h, meta, p);
+    if (v.evidence.length) {
+      const ul = document.createElement('ul');
+      v.evidence.forEach((ev) => {
+        const li = document.createElement('li');
+        li.className = ev.type; li.textContent = `Réponse ${ev.round} : ${ev.text}`;
+        ul.appendChild(li);
+      });
+      el.appendChild(ul);
+    }
+    const pl = document.createElement('div'); pl.className = 'punch'; pl.textContent = v.punchline;
+    const again = document.createElement('button'); again.className = 'primary'; again.textContent = '🔁 Rejouer'; again.style.marginTop = '12px';
+    again.onclick = () => { $('verdictBox').innerHTML = ''; $('status').classList.add('hidden'); $('start').classList.remove('hidden'); chat.innerHTML = ''; setBusy(false); };
+    el.append(pl, again);
+    box.appendChild(el);
+    el.scrollIntoView({ behavior: 'smooth' });
+  }
+})();
+</script>
+</body>
+</html>
