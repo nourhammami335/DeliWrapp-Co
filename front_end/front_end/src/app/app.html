@@ -1,0 +1,207 @@
+<div class="chat-container">
+  <header class="chat-header">
+    <div class="header-brand">
+      <div class="brand-badge" aria-hidden="true">G</div>
+      <div>
+        <h1>Chatbot Grok</h1>
+        <div class="status-row">
+          <span
+            class="status-dot"
+            [class.ready]="isConfigured()"
+            [class.warn]="backendStatus() === 'needs-key' && !customApiKey().trim()"
+            [class.offline]="backendStatus() === 'offline'"
+          ></span>
+          @if (backendStatus() === 'offline') {
+            <span class="status-text">Backend hors ligne</span>
+          } @else if (isConfigured()) {
+            <span class="status-text">Connecté · {{ selectedModel() }}</span>
+          } @else if (backendStatus() === 'needs-key') {
+            <span class="status-text">Clé API Grok requise</span>
+          } @else {
+            <span class="status-text">Vérification...</span>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button
+        type="button"
+        class="secondary-button"
+        (click)="toggleSettings()"
+        [attr.aria-expanded]="showSettings()"
+      >
+        Paramètres
+      </button>
+      <button
+        type="button"
+        class="secondary-button"
+        (click)="clearChat()"
+        aria-label="Effacer la conversation"
+      >
+        Nouvelle conversation
+      </button>
+    </div>
+  </header>
+
+  @if (showSettings()) {
+    <section class="settings-panel" aria-label="Paramètres Grok">
+      <div class="settings-grid">
+        <label class="field">
+          <span>Modèle Grok</span>
+          <select
+            name="model"
+            [ngModel]="selectedModel()"
+            (ngModelChange)="selectedModel.set($event)"
+          >
+            @for (m of models(); track m.id) {
+              <option [value]="m.id">{{ m.label }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Température ({{ temperature() }})</span>
+          <input
+            type="range"
+            name="temperature"
+            min="0"
+            max="1.5"
+            step="0.1"
+            [ngModel]="temperature()"
+            (ngModelChange)="temperature.set(+$event)"
+          />
+        </label>
+
+        <label class="field field-wide">
+          <span>Clé API Grok (optionnelle si configurée dans back_end/.env)</span>
+          <div class="key-row">
+            <input
+              type="password"
+              name="customApiKey"
+              placeholder="xai-..."
+              [ngModel]="customApiKey()"
+              (ngModelChange)="customApiKey.set($event)"
+            />
+            <button type="button" class="apply-button" (click)="applyApiKey()">
+              Appliquer
+            </button>
+          </div>
+        </label>
+
+        <label class="field field-wide">
+          <span>Instruction système</span>
+          <textarea
+            name="systemPrompt"
+            rows="2"
+            [ngModel]="systemPrompt()"
+            (ngModelChange)="systemPrompt.set($event)"
+          ></textarea>
+        </label>
+      </div>
+    </section>
+  }
+
+  @if (backendStatus() === 'needs-key' && !customApiKey().trim()) {
+    <div class="notice-banner">
+      <span>
+        Aucune clé API Grok détectée dans <code>back_end/.env</code>. Ajoutez
+        <code>GROK_API_KEY</code> ou saisissez votre clé dans
+        <button type="button" class="link-button" (click)="showSettings.set(true)">Paramètres</button>.
+      </span>
+    </div>
+  }
+
+  <div class="messages-container" #messagesContainer>
+    @for (msg of messages(); track msg.id) {
+      <div
+        class="message"
+        [class.user-message]="msg.role === 'user'"
+        [class.assistant-message]="msg.role === 'assistant'"
+        [class.error-message]="msg.isError"
+      >
+        <div class="message-avatar">
+          <span>{{ msg.role === 'user' ? 'U' : 'G' }}</span>
+        </div>
+        <div class="message-content">
+          <div class="message-bubble">
+            @for (segment of msg.segments; track $index) {
+              @if (segment.type === 'code') {
+                <pre class="code-block"><code [attr.data-lang]="segment.language">{{ segment.content }}</code></pre>
+              } @else {
+                <span class="message-text">{{ segment.content }}</span>
+              }
+            }
+          </div>
+
+          <div class="message-meta">
+            @if (msg.model) {
+              <span class="model-tag">{{ msg.model }}</span>
+            }
+            @if (msg.role === 'assistant' && !msg.isError && !msg.isWelcome) {
+              <button type="button" class="meta-action" (click)="copyMessage(msg)">
+                {{ copiedMessageId() === msg.id ? 'Copié ✓' : 'Copier' }}
+              </button>
+            }
+            @if (msg.isError && lastFailedPrompt()) {
+              <button type="button" class="meta-action retry" (click)="retryLastMessage()">
+                Réessayer
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (hasOnlyWelcome()) {
+      <div class="starter-prompts">
+        @for (prompt of starterPrompts; track prompt) {
+          <button type="button" class="starter-chip" (click)="useStarterPrompt(prompt)">
+            {{ prompt }}
+          </button>
+        }
+      </div>
+    }
+
+    @if (isLoading()) {
+      <div class="message assistant-message">
+        <div class="message-avatar"><span>G</span></div>
+        <div class="message-content">
+          <div class="typing-indicator" aria-label="Grok est en train d’écrire">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+
+  <form class="input-form" (ngSubmit)="sendMessage()">
+    <div class="input-wrapper">
+      <textarea
+        #messageInput
+        id="message-input"
+        name="message"
+        rows="1"
+        [ngModel]="message()"
+        (ngModelChange)="onMessageInput($event)"
+        (keydown.enter)="handleEnter($event)"
+        placeholder="Écrivez votre message à Grok... (Entrée pour envoyer, Maj+Entrée pour une ligne)"
+        [disabled]="isLoading()"
+        class="message-input"
+      ></textarea>
+      <button
+        type="submit"
+        class="send-button"
+        [disabled]="!message().trim() || isLoading()"
+        aria-label="Envoyer le message"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="22" y1="2" x2="11" y2="13"></line>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+        </svg>
+      </button>
+    </div>
+  </form>
+</div>
