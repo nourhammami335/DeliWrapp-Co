@@ -1,53 +1,111 @@
 <div class="chat-container">
   <header class="chat-header">
     <div class="header-brand">
-      <div class="brand-badge" aria-hidden="true">
-        <svg viewBox="0 0 24 24" class="icon"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/><path d="M8.5 11l1.8 1.8L13.8 9"/></svg>
+      <div class="avatar-wrap">
+        <div class="avatar brand-avatar" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="icon"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/><path d="M8.5 11l1.8 1.8L13.8 9"/></svg>
+        </div>
+        <span class="online-dot" aria-hidden="true"></span>
       </div>
       <div class="brand-text">
-        <h1>Inspecteur Turing</h1>
-        <span class="status-text">DeliWrapp &amp; Co &middot; Détection d’intelligence artificielle</span>
+        <div class="title-row">
+          <h1>Inspecteur Turing</h1>
+          <span class="version-pill">DeliWrapp &amp; Co</span>
+        </div>
+        <span class="status-text">
+          @if (started() && !verdict()) { Réponse {{ turn() }} / {{ maxTurns() }} &middot; interrogatoire en cours }
+          @else if (verdict()) { Interrogatoire terminé }
+          @else { Toujours en ligne &middot; prêt à vous interroger }
+        </span>
       </div>
     </div>
     <div class="header-actions">
-      @if (inGame()) {
-        <button type="button" class="ghost-button" [disabled]="busy()" (click)="quit()">
-          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
-          Quitter
+      <button type="button" class="icon-button" (click)="restart()" [disabled]="busy()" aria-label="Nouvelle partie" title="Nouvelle partie">
+        <svg viewBox="0 0 24 24" class="icon"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+      <div class="menu-wrap">
+        <button type="button" class="icon-button" (click)="toggleMenu()" aria-label="Menu" [attr.aria-expanded]="menuOpen()">
+          <svg viewBox="0 0 24 24" class="icon"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
         </button>
-      }
+        @if (menuOpen()) {
+          <div class="menu" role="menu">
+            <button type="button" role="menuitem" (click)="restart()" [disabled]="busy()">Nouvelle partie</button>
+            @if (inGame()) { <button type="button" role="menuitem" (click)="quit()" [disabled]="busy()">Quitter l'interrogatoire</button> }
+          </div>
+        }
+      </div>
     </div>
   </header>
 
   @if (started()) {
-    <div class="game-status" role="status">
-      <span class="step">Réponse {{ turn() }} / {{ maxTurns() }}</span>
-      <div class="meter" role="progressbar" aria-label="Niveau de suspicion" [attr.aria-valuenow]="suspicion()" aria-valuemin="0" aria-valuemax="100">
-        <div class="meter-fill" [class.ai]="isAiLean()" [style.width.%]="suspicion()"></div>
-      </div>
-      <span class="suspicion-label">Suspicion {{ suspicion() }} % &middot; {{ isAiLean() ? 'IA probable' : 'Humain probable' }}</span>
+    <div class="meter" role="progressbar" aria-label="Niveau de suspicion" [attr.aria-valuenow]="suspicion()" aria-valuemin="0" aria-valuemax="100">
+      <div class="meter-fill" [class.ai]="isAiLean()" [style.width.%]="suspicion()"></div>
     </div>
   }
 
+  <div class="quick-bar">
+    <span class="quick-label">
+      <svg viewBox="0 0 24 24" class="icon"><path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8L19 13M17.8 6.2L19 5M3 21l9-9M12.2 6.2L11 5"/></svg>
+      Actions rapides :
+    </span>
+    @if (inGame()) {
+      <button type="button" class="chip-button" [disabled]="busy()" (click)="aiAnswer()">Laisser une IA répondre</button>
+      <button type="button" class="chip-button" [disabled]="busy()" (click)="quit()">Quitter l'interrogatoire</button>
+    } @else if (!started()) {
+      <button type="button" class="chip-button" [disabled]="busy()" (click)="start()">Commencer l'interrogatoire</button>
+    } @else {
+      <button type="button" class="chip-button" (click)="restart()">Rejouer</button>
+    }
+    @if (started()) {
+      <span class="suspicion-label">Suspicion {{ suspicion() }} % &middot; {{ isAiLean() ? 'IA probable' : 'Humain probable' }}</span>
+    }
+  </div>
+
   <div class="messages-container" #messagesContainer aria-live="polite">
-    @for (msg of messages(); track msg.id) {
-      <div class="message" [class.me]="msg.kind === 'me'" [class.sys]="msg.kind === 'sys'">
-        @if (msg.kind === 'bot') {
-          <div class="message-avatar bot-avatar" aria-hidden="true">
-            <svg viewBox="0 0 24 24" class="icon"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
-          </div>
-        } @else if (msg.kind === 'me') {
-          <div class="message-avatar user-avatar" aria-hidden="true">
-            <svg viewBox="0 0 24 24" class="icon"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>
-          </div>
-        }
-        <div class="message-bubble">{{ msg.text }}</div>
+    <div class="day-divider"><span>{{ today }}</span></div>
+
+    @if (!started()) {
+      <div class="message">
+        <div class="avatar bot-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" class="icon"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></div>
+        <div class="message-body">
+          <div class="meta"><span class="sender">Inspecteur Turing</span></div>
+          <div class="message-bubble">Bonjour. Je suis l'Inspecteur Turing. On m'a signalé qu'une intelligence artificielle se cache parmi les visiteurs. Convainquez-moi que vous êtes humain en 5 à 8 réponses, seul ou avec l'aide d'une IA.</div>
+          <button type="button" class="primary-button start-button" [disabled]="busy()" (click)="start()">
+            Commencer l'interrogatoire
+            <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+          </button>
+        </div>
       </div>
     }
 
+    @for (msg of messages(); track msg.id) {
+      @if (msg.kind === 'sys') {
+        <div class="sys-note">{{ msg.text }}</div>
+      } @else {
+        <div class="message" [class.me]="msg.kind === 'me'">
+          @if (msg.kind === 'bot') {
+            <div class="avatar bot-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" class="icon"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></div>
+          } @else {
+            <div class="avatar user-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" class="icon"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg></div>
+          }
+          <div class="message-body">
+            <div class="meta">
+              <span class="sender">{{ msg.kind === 'me' ? 'Vous' : 'Inspecteur Turing' }}</span>
+              <span class="time">{{ msg.time }}</span>
+            </div>
+            <div class="message-bubble">{{ msg.text }}</div>
+            <div class="status">{{ msg.kind === 'me' ? 'Lu' : 'Délivré' }}</div>
+          </div>
+        </div>
+      }
+    }
+
     @if (thinking()) {
-      <div class="message sys">
-        <div class="message-bubble typing"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> {{ thinking() }}</div>
+      <div class="message">
+        <div class="avatar bot-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" class="icon"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></div>
+        <div class="message-body">
+          <div class="message-bubble typing"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> {{ thinking() }}</div>
+        </div>
       </div>
     }
 
@@ -76,59 +134,37 @@
           </ul>
         }
         <div class="punch">{{ v.punchline }}</div>
-        <button type="button" class="primary-button" (click)="replay()">
+        <button type="button" class="primary-button" (click)="restart()">
           <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
           Rejouer
         </button>
       </section>
     }
-
-    @if (!started()) {
-      <div class="start-box">
-        <div class="hero-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" class="icon"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/><path d="M8.5 11l1.8 1.8L13.8 9"/></svg>
-        </div>
-        <h2>Êtes-vous humain ou une IA&nbsp;?</h2>
-        <p>L’inspecteur vous soupçonne. Convainquez-le en 5 à 8 réponses, seul ou avec l’aide d’une IA.</p>
-        <button type="button" class="primary-button" [disabled]="busy()" (click)="start()">
-          Commencer l'interrogatoire
-          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
-        </button>
-        <ul class="features">
-          <li>5 à 8 questions</li>
-          <li>Verdict argumenté</li>
-          <li>Quittez à tout moment</li>
-        </ul>
-      </div>
-    }
   </div>
 
-  @if (inGame()) {
-    <form class="input-form" (ngSubmit)="submit()">
-      <div class="input-wrapper">
-        <textarea
-          name="answer"
-          rows="2"
-          maxlength="1500"
-          class="message-input"
-          [ngModel]="answer()"
-          (ngModelChange)="answer.set($event)"
-          (keydown.enter)="onKeydown($event)"
-          (paste)="onPaste()"
-          [disabled]="busy()"
-          aria-label="Votre réponse"
-          placeholder="Votre réponse… (Entrée pour envoyer, Maj+Entrée pour un retour à la ligne)"
-        ></textarea>
-        <button type="submit" class="send-button" [disabled]="!answer().trim() || busy()" aria-label="Envoyer la réponse">
-          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
-          <span class="send-label">Envoyer</span>
-        </button>
-      </div>
-      <button type="button" class="ghost-button ai-button" [disabled]="busy()" (click)="aiAnswer()"
-        title="Une IA répond à votre place pour tenter de duper le détective">
-        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4"/><circle cx="9" cy="13" r="1"/><circle cx="15" cy="13" r="1"/></svg>
-        Laisser une IA répondre
+  <form class="input-form" (ngSubmit)="submit()">
+    <div class="input-wrapper" [class.disabled]="!inGame()">
+      <textarea
+        name="answer"
+        rows="1"
+        maxlength="1500"
+        class="message-input"
+        [ngModel]="answer()"
+        (ngModelChange)="answer.set($event)"
+        (input)="onInput($event)"
+        (keydown.enter)="onKeydown($event)"
+        (paste)="onPaste()"
+        [disabled]="busy() || !inGame()"
+        aria-label="Votre réponse"
+        [placeholder]="inGame() ? 'Tapez votre réponse ici…' : 'Lancez la partie pour répondre…'"
+      ></textarea>
+      <button type="submit" class="send-button" [disabled]="!answer().trim() || busy() || !inGame()" aria-label="Envoyer la réponse">
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
       </button>
-    </form>
-  }
+    </div>
+    <div class="form-footer">
+      <span>DeliWrapp &amp; Co &middot; Inspecteur Turing</span>
+      <span>Maj + Entrée pour un retour à la ligne</span>
+    </div>
+  </form>
 </div>
