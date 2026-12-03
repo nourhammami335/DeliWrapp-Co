@@ -1,0 +1,50 @@
+<main class="det">
+  <header>
+    <div class="avatar">🕵️</div>
+    <div><h1>Inspecteur Turing</h1><small>Brigade des imposteurs numériques</small></div>
+    <div class="spacer"></div>
+    <button type="button" (click)="setKey()" title="Clé API Groq (gsk_...) ou xAI (xai-...)">🔑 Clé API</button>
+    <button type="button" *ngIf="started && !verdict" [disabled]="busy" (click)="quit()">🚪 Quitter</button>
+  </header>
+
+  <div class="status" *ngIf="started">
+    <span>Réponse {{ turn }}/{{ maxTurns }}</span>
+    <div class="bar" title="Niveau de suspicion du détective">
+      <div [style.width.%]="suspicion" [style.background]="meterColor"></div>
+    </div>
+    <span>Suspicion {{ suspicion }}%</span>
+  </div>
+
+  <div class="chat" #chatBox aria-live="polite">
+    <div *ngFor="let m of messages" class="msg" [ngClass]="m.cls">{{ m.text }}</div>
+  </div>
+
+  <section class="verdict" *ngIf="verdict" [class.ia]="verdict.label === 'IA'" [class.humain]="verdict.label === 'Humain'">
+    <h2>
+      {{ verdict.label === 'IA' ? '🤖 Verdict : tu es une IA' : verdict.label === 'Humain' ? '🧑 Verdict : tu es humain' : '❓ Verdict : indéterminé' }}
+    </h2>
+    <small>Suspicion {{ verdict.suspicion }}% · confiance {{ verdict.confidence }}%<ng-container *ngIf="verdict.quit"> · interrogatoire interrompu</ng-container></small>
+    <p>{{ verdict.summary }}</p>
+    <ul *ngIf="verdict.evidence.length">
+      <li *ngFor="let ev of verdict.evidence" [ngClass]="ev.type">Réponse {{ ev.round }} : {{ ev.text }}</li>
+    </ul>
+    <div class="punch">{{ verdict.punchline }}</div>
+    <button type="button" class="primary" (click)="replay()">🔁 Rejouer</button>
+  </section>
+
+  <div class="start" *ngIf="!started">
+    <button type="button" class="primary" [disabled]="busy" (click)="start()">🔎 Commencer l'interrogatoire</button>
+    <p>5 à 8 réponses · réponds toi-même ou fais répondre une IA pour le tromper.</p>
+  </div>
+
+  <div *ngIf="started && !verdict">
+    <form (submit)="$event.preventDefault(); submit()">
+      <textarea rows="2" maxlength="1500" [value]="answer" [disabled]="busy"
+        placeholder="Ta réponse… (Entrée pour envoyer, Maj+Entrée pour une nouvelle ligne)"
+        (input)="onInput($event)" (paste)="onPaste()" (keydown)="onKeydown($event)"></textarea>
+      <button class="primary" type="submit" [disabled]="busy || !answer.trim()">Envoyer</button>
+    </form>
+    <button type="button" class="ai" [disabled]="busy" (click)="aiAnswer()"
+      title="Une IA répond à ta place pour tenter de duper le détective">🤖 Laisser une IA répondre</button>
+  </div>
+</main>
