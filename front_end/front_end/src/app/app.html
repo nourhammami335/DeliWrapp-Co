@@ -1,207 +1,92 @@
 <div class="chat-container">
   <header class="chat-header">
     <div class="header-brand">
-      <div class="brand-badge" aria-hidden="true">G</div>
+      <div class="brand-badge" aria-hidden="true">🕵️</div>
       <div>
-        <h1>Chatbot Grok</h1>
-        <div class="status-row">
-          <span
-            class="status-dot"
-            [class.ready]="isConfigured()"
-            [class.warn]="backendStatus() === 'needs-key' && !customApiKey().trim()"
-            [class.offline]="backendStatus() === 'offline'"
-          ></span>
-          @if (backendStatus() === 'offline') {
-            <span class="status-text">Backend hors ligne</span>
-          } @else if (isConfigured()) {
-            <span class="status-text">Connecté · {{ selectedModel() }}</span>
-          } @else if (backendStatus() === 'needs-key') {
-            <span class="status-text">Clé API Grok requise</span>
-          } @else {
-            <span class="status-text">Vérification...</span>
-          }
-        </div>
+        <h1>Inspecteur Turing</h1>
+        <div class="status-row"><span class="status-text">Brigade des imposteurs numériques</span></div>
       </div>
     </div>
-
     <div class="header-actions">
-      <button
-        type="button"
-        class="secondary-button"
-        (click)="toggleSettings()"
-        [attr.aria-expanded]="showSettings()"
-      >
-        Paramètres
-      </button>
-      <button
-        type="button"
-        class="secondary-button"
-        (click)="clearChat()"
-        aria-label="Effacer la conversation"
-      >
-        Nouvelle conversation
-      </button>
+      <button type="button" class="secondary-button" (click)="setKey()" title="Clé API Groq (gsk_...) ou xAI (xai-...)">🔑 Clé API</button>
+      @if (inGame()) {
+        <button type="button" class="secondary-button" [disabled]="busy()" (click)="quit()">🚪 Quitter</button>
+      }
     </div>
   </header>
 
-  @if (showSettings()) {
-    <section class="settings-panel" aria-label="Paramètres Grok">
-      <div class="settings-grid">
-        <label class="field">
-          <span>Modèle Grok</span>
-          <select
-            name="model"
-            [ngModel]="selectedModel()"
-            (ngModelChange)="selectedModel.set($event)"
-          >
-            @for (m of models(); track m.id) {
-              <option [value]="m.id">{{ m.label }}</option>
-            }
-          </select>
-        </label>
-
-        <label class="field">
-          <span>Température ({{ temperature() }})</span>
-          <input
-            type="range"
-            name="temperature"
-            min="0"
-            max="1.5"
-            step="0.1"
-            [ngModel]="temperature()"
-            (ngModelChange)="temperature.set(+$event)"
-          />
-        </label>
-
-        <label class="field field-wide">
-          <span>Clé API Grok (optionnelle si configurée dans back_end/.env)</span>
-          <div class="key-row">
-            <input
-              type="password"
-              name="customApiKey"
-              placeholder="xai-..."
-              [ngModel]="customApiKey()"
-              (ngModelChange)="customApiKey.set($event)"
-            />
-            <button type="button" class="apply-button" (click)="applyApiKey()">
-              Appliquer
-            </button>
-          </div>
-        </label>
-
-        <label class="field field-wide">
-          <span>Instruction système</span>
-          <textarea
-            name="systemPrompt"
-            rows="2"
-            [ngModel]="systemPrompt()"
-            (ngModelChange)="systemPrompt.set($event)"
-          ></textarea>
-        </label>
+  @if (started()) {
+    <div class="game-status">
+      <span>Réponse {{ turn() }}/{{ maxTurns() }}</span>
+      <div class="meter" title="Niveau de suspicion du détective">
+        <div class="meter-fill" [class.ai]="isAiLean()" [style.width.%]="suspicion()"></div>
       </div>
-    </section>
-  }
-
-  @if (backendStatus() === 'needs-key' && !customApiKey().trim()) {
-    <div class="notice-banner">
-      <span>
-        Aucune clé API Grok détectée dans <code>back_end/.env</code>. Ajoutez
-        <code>GROK_API_KEY</code> ou saisissez votre clé dans
-        <button type="button" class="link-button" (click)="showSettings.set(true)">Paramètres</button>.
-      </span>
+      <span>Suspicion {{ suspicion() }}%</span>
     </div>
   }
 
-  <div class="messages-container" #messagesContainer>
+  <div class="messages-container" #messagesContainer aria-live="polite">
     @for (msg of messages(); track msg.id) {
-      <div
-        class="message"
-        [class.user-message]="msg.role === 'user'"
-        [class.assistant-message]="msg.role === 'assistant'"
-        [class.error-message]="msg.isError"
-      >
-        <div class="message-avatar">
-          <span>{{ msg.role === 'user' ? 'U' : 'G' }}</span>
-        </div>
-        <div class="message-content">
-          <div class="message-bubble">
-            @for (segment of msg.segments; track $index) {
-              @if (segment.type === 'code') {
-                <pre class="code-block"><code [attr.data-lang]="segment.language">{{ segment.content }}</code></pre>
-              } @else {
-                <span class="message-text">{{ segment.content }}</span>
-              }
-            }
-          </div>
-
-          <div class="message-meta">
-            @if (msg.model) {
-              <span class="model-tag">{{ msg.model }}</span>
-            }
-            @if (msg.role === 'assistant' && !msg.isError && !msg.isWelcome) {
-              <button type="button" class="meta-action" (click)="copyMessage(msg)">
-                {{ copiedMessageId() === msg.id ? 'Copié ✓' : 'Copier' }}
-              </button>
-            }
-            @if (msg.isError && lastFailedPrompt()) {
-              <button type="button" class="meta-action retry" (click)="retryLastMessage()">
-                Réessayer
-              </button>
-            }
-          </div>
-        </div>
-      </div>
-    }
-
-    @if (hasOnlyWelcome()) {
-      <div class="starter-prompts">
-        @for (prompt of starterPrompts; track prompt) {
-          <button type="button" class="starter-chip" (click)="useStarterPrompt(prompt)">
-            {{ prompt }}
-          </button>
+      <div class="message" [class.me]="msg.kind === 'me'" [class.sys]="msg.kind === 'sys'">
+        @if (msg.kind !== 'sys') {
+          <div class="message-avatar">{{ msg.kind === 'me' ? 'U' : '🕵️' }}</div>
         }
+        <div class="message-bubble">{{ msg.text }}</div>
       </div>
     }
 
-    @if (isLoading()) {
-      <div class="message assistant-message">
-        <div class="message-avatar"><span>G</span></div>
-        <div class="message-content">
-          <div class="typing-indicator" aria-label="Grok est en train d’écrire">
-            <span></span>
-            <span></span>
-            <span></span>
-          </div>
-        </div>
+    @if (thinking()) {
+      <div class="message sys"><div class="message-bubble typing">{{ thinking() }}</div></div>
+    }
+
+    @if (verdict(); as v) {
+      <section class="verdict" [class.ia]="v.label === 'IA'" [class.humain]="v.label === 'Humain'">
+        <h2>
+          @if (v.label === 'IA') { 🤖 Verdict : tu es une IA }
+          @else if (v.label === 'Humain') { 🧑 Verdict : tu es humain }
+          @else { ❓ Verdict : indéterminé }
+        </h2>
+        <small>Suspicion {{ v.suspicion }}% · confiance {{ v.confidence }}%@if (v.quit) { · interrogatoire interrompu }</small>
+        <p>{{ v.summary }}</p>
+        @if (v.evidence.length) {
+          <ul>
+            @for (ev of v.evidence; track $index) {
+              <li [class]="ev.type">Réponse {{ ev.round }} : {{ ev.text }}</li>
+            }
+          </ul>
+        }
+        <div class="punch">{{ v.punchline }}</div>
+        <button type="button" class="primary-button" (click)="replay()">🔁 Rejouer</button>
+      </section>
+    }
+
+    @if (!started()) {
+      <div class="start-box">
+        <button type="button" class="primary-button" [disabled]="busy()" (click)="start()">🔎 Commencer l'interrogatoire</button>
+        <p>5 à 8 réponses · réponds toi-même ou fais répondre une IA pour le tromper.</p>
       </div>
     }
   </div>
 
-  <form class="input-form" (ngSubmit)="sendMessage()">
-    <div class="input-wrapper">
-      <textarea
-        #messageInput
-        id="message-input"
-        name="message"
-        rows="1"
-        [ngModel]="message()"
-        (ngModelChange)="onMessageInput($event)"
-        (keydown.enter)="handleEnter($event)"
-        placeholder="Écrivez votre message à Grok... (Entrée pour envoyer, Maj+Entrée pour une ligne)"
-        [disabled]="isLoading()"
-        class="message-input"
-      ></textarea>
-      <button
-        type="submit"
-        class="send-button"
-        [disabled]="!message().trim() || isLoading()"
-        aria-label="Envoyer le message"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="22" y1="2" x2="11" y2="13"></line>
-          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-        </svg>
-      </button>
-    </div>
-  </form>
+  @if (inGame()) {
+    <form class="input-form" (ngSubmit)="submit()">
+      <div class="input-wrapper">
+        <textarea
+          name="answer"
+          rows="2"
+          maxlength="1500"
+          class="message-input"
+          [ngModel]="answer()"
+          (ngModelChange)="answer.set($event)"
+          (keydown.enter)="onKeydown($event)"
+          (paste)="onPaste()"
+          [disabled]="busy()"
+          placeholder="Ta réponse… (Entrée pour envoyer, Maj+Entrée pour une nouvelle ligne)"
+        ></textarea>
+        <button type="submit" class="send-button" [disabled]="!answer().trim() || busy()" aria-label="Envoyer la réponse">Envoyer</button>
+      </div>
+      <button type="button" class="secondary-button ai-button" [disabled]="busy()" (click)="aiAnswer()"
+        title="Une IA répond à ta place pour tenter de duper le détective">🤖 Laisser une IA répondre</button>
+    </form>
+  }
 </div>
