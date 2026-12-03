@@ -334,7 +334,7 @@ async function complete(req, messages, { temperature = 0.8, maxTokens = 400 } = 
 }
 
 app.use('/api/detective', createDetectiveRouter({ complete, isConfigured: (req) => !!resolveApiKey(req) }));
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, '..', 'front_end')));
 
 app.get('/api/health', handleHealth);
 app.get('/api/models', handleModels);
