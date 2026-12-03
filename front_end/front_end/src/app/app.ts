@@ -186,17 +186,6 @@ export class App {
     this.busy.set(false);
   }
 
-  protected setKey(): void {
-    if (!isPlatformBrowser(this.platformId)) return;
-    const k = prompt(
-      'Clé API (Groq gsk_... ou xAI xai-...). Vide = clé du .env serveur ou mode hors-ligne.',
-      this.detective.getApiKey(),
-    );
-    if (k === null) return;
-    this.detective.setApiKey(k);
-    this.add('sys', k.trim() ? 'Clé API enregistrée dans ce navigateur.' : 'Clé API supprimée.');
-  }
-
   protected replay(): void {
     this.started.set(false);
     this.verdict.set(null);

@@ -37,6 +37,6 @@ describe('App (Inspecteur Turing)', () => {
     fixture.detectChanges();
 
     expect(el.textContent).toContain('Première question ?');
-    expect(el.textContent).toContain('Réponse 0/6');
+    expect(el.textContent).toContain('Réponse 0 / 6');
   });
 });
