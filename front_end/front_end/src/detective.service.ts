@@ -1,70 +1,91 @@
-import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
+import { Injectable, PLATFORM_ID, inject } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Observable } from 'rxjs';
 
-export interface ChatTurn {
-  role: 'user' | 'assistant';
-  content: string;
-}
-
-export interface Signals {
-  responseTimeMs: number; // temps entre l'affichage de la question et l'envoi
-  pasted: boolean;        // true si un copier-coller a été détecté
+export interface Evidence {
+  round: number;
+  type: 'ia' | 'humain';
+  text: string;
 }
 
 export interface Verdict {
-  verdict: 'human' | 'ai' | 'uncertain';
-  confidence: number;
-  arguments: string[];
-  doubts: string[];
-  conclusion: string;
+  label: 'IA' | 'Humain' | 'Indéterminé';
+  isAi: boolean;
+  suspicion: number; // 0-100
+  confidence: number; // 0-100
+  summary: string;
+  punchline: string;
+  evidence: Evidence[];
+  quit: boolean;
+  usedAiButton: boolean;
 }
 
-export interface DetectiveReply {
-  done: boolean;
+export interface StartResponse {
+  sessionId: string;
+  maxTurns: number;
+  turn: number;
+  intro: string;
+  question: string;
+  llmConfigured: boolean;
+}
+
+export interface AnswerResponse {
   turn: number;
   maxTurns: number;
-  message?: string;   // présent si done === false
-  verdict?: Verdict;  // présent si done === true
+  reply: string;
+  suspicion: number;
+  llmOnline: boolean;
+  done: boolean;
+  verdict?: Verdict;
 }
+
+export interface AnswerPayload {
+  sessionId: string;
+  answer: string;
+  elapsedMs: number; // temps entre l'affichage de la question et l'envoi
+  pasted: boolean; // copier-coller détecté
+  viaAiButton: boolean; // réponse générée via « laisser une IA répondre »
+}
+
+const API_KEY_STORAGE = 'detectiveApiKey';
 
 @Injectable({ providedIn: 'root' })
 export class DetectiveService {
-  private base = 'http://localhost:3000/api/detective';
-  history: ChatTurn[] = [];
+  private readonly http = inject(HttpClient);
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly base = 'http://localhost:3000/api/detective';
 
-  constructor(private http: HttpClient) {}
-
-  /** Démarre une partie : récupère le message d'ouverture du détective. */
-  start(): Observable<{ message: string; turn: number; maxTurns: number }> {
-    return this.http
-      .post<{ message: string; turn: number; maxTurns: number }>(`${this.base}/start`, {})
-      .pipe(tap((r) => (this.history = [{ role: 'assistant', content: r.message }])));
+  getApiKey(): string {
+    return this.isBrowser ? (localStorage.getItem(API_KEY_STORAGE) ?? '') : '';
   }
 
-  /** Envoie la réponse du visiteur ; renvoie la prochaine question ou le verdict. */
-  reply(message: string, signals: Signals): Observable<DetectiveReply> {
-    return this.http
-      .post<DetectiveReply>(`${this.base}/reply`, {
-        message,
-        conversationHistory: this.history,
-        signals,
-      })
-      .pipe(
-        tap((r) => {
-          this.history.push({ role: 'user', content: message });
-          if (!r.done && r.message) {
-            this.history.push({ role: 'assistant', content: r.message });
-          }
-        })
-      );
+  setApiKey(key: string): void {
+    if (!this.isBrowser) return;
+    const trimmed = key.trim();
+    trimmed ? localStorage.setItem(API_KEY_STORAGE, trimmed) : localStorage.removeItem(API_KEY_STORAGE);
   }
 
-  /** Le visiteur quitte l'interrogatoire : verdict immédiat sur ce qui existe déjà. */
-  quit(): Observable<DetectiveReply> {
-    return this.http.post<DetectiveReply>(`${this.base}/reply`, {
-      quit: true,
-      conversationHistory: this.history,
-    });
+  private headers(): HttpHeaders {
+    const key = this.getApiKey();
+    return key ? new HttpHeaders({ 'x-grok-api-key': key }) : new HttpHeaders();
+  }
+
+  start(): Observable<StartResponse> {
+    return this.http.post<StartResponse>(`${this.base}/start`, {}, { headers: this.headers() });
+  }
+
+  answer(payload: AnswerPayload): Observable<AnswerResponse> {
+    return this.http.post<AnswerResponse>(`${this.base}/answer`, payload, { headers: this.headers() });
+  }
+
+  /** Le visiteur quitte l'interrogatoire : verdict immédiat. */
+  quit(sessionId: string): Observable<{ done: boolean; verdict: Verdict }> {
+    return this.http.post<{ done: boolean; verdict: Verdict }>(`${this.base}/quit`, { sessionId }, { headers: this.headers() });
+  }
+
+  /** Une IA répond à la place du visiteur pour tenter de tromper le détective. */
+  aiAnswer(sessionId: string): Observable<{ answer: string }> {
+    return this.http.post<{ answer: string }>(`${this.base}/ai-answer`, { sessionId }, { headers: this.headers() });
   }
 }
