@@ -1,0 +1,9 @@
+{
+  "name": "deliwrapp-co",
+  "private": true,
+  "scripts": {
+    "install:all": "npm --prefix back_end install",
+    "start": "npm --prefix back_end start",
+    "test": "npm --prefix back_end test"
+  }
+}
