@@ -17,6 +17,7 @@ export interface ChatMessage {
   id: number;
   kind: 'bot' | 'me' | 'sys';
   text: string;
+  time: string;
 }
 
 @Component({
@@ -45,6 +46,8 @@ export class App {
   protected readonly busy = signal(false);
   protected readonly thinking = signal<string | null>(null);
   protected readonly verdict = signal<Verdict | null>(null);
+  protected readonly menuOpen = signal(false);
+  protected readonly today = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 
   protected readonly inGame = computed(() => this.started() && !this.verdict());
   protected readonly isAiLean = computed(() => this.suspicion() >= 50);
@@ -64,7 +67,8 @@ export class App {
   }
 
   private add(kind: ChatMessage['kind'], text: string): void {
-    this.messages.update((list) => [...list, { id: this.nextId++, kind, text }]);
+    const time = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    this.messages.update((list) => [...list, { id: this.nextId++, kind, text, time }]);
   }
 
   private errorText(error: HttpErrorResponse): string {
@@ -168,6 +172,7 @@ export class App {
 
   protected quit(): void {
     const id = this.sessionId();
+    this.menuOpen.set(false);
     if (!id || this.busy()) return;
     if (isPlatformBrowser(this.platformId) && !confirm('Quitter l’interrogatoire ? Je rendrai mon verdict avec ce que j’ai.')) return;
     this.busy.set(true);
@@ -200,6 +205,23 @@ export class App {
       e.preventDefault();
       this.submit();
     }
+  }
+
+  protected onInput(event: Event): void {
+    const el = event.target as HTMLTextAreaElement;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 150)}px`;
+  }
+
+  /** Nouvelle partie (bouton « actualiser » de l'en-tête). */
+  protected restart(): void {
+    this.menuOpen.set(false);
+    this.replay();
+    this.start();
+  }
+
+  protected toggleMenu(): void {
+    this.menuOpen.update((o) => !o);
   }
 
   protected onPaste(): void {
