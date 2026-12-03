@@ -1,72 +1,104 @@
 <div class="chat-container">
   <header class="chat-header">
     <div class="header-brand">
-      <div class="brand-badge" aria-hidden="true">🌯</div>
-      <div>
+      <div class="brand-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" class="icon"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/><path d="M8.5 11l1.8 1.8L13.8 9"/></svg>
+      </div>
+      <div class="brand-text">
         <h1>Inspecteur Turing</h1>
-        <div class="status-row"><span class="status-text">DeliWrapp &amp; Co · brigade des imposteurs numériques</span></div>
+        <span class="status-text">DeliWrapp &amp; Co &middot; Détection d’intelligence artificielle</span>
       </div>
     </div>
     <div class="header-actions">
-      <button type="button" class="secondary-button" (click)="setKey()" title="Clé API Groq (gsk_...) ou xAI (xai-...)">🔑 Clé API</button>
       @if (inGame()) {
-        <button type="button" class="secondary-button" [disabled]="busy()" (click)="quit()">🚪 Quitter</button>
+        <button type="button" class="ghost-button" [disabled]="busy()" (click)="quit()">
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+          Quitter
+        </button>
       }
     </div>
   </header>
 
   @if (started()) {
-    <div class="game-status">
-      <span>Réponse {{ turn() }}/{{ maxTurns() }}</span>
-      <div class="meter" title="Niveau de suspicion du détective">
+    <div class="game-status" role="status">
+      <span class="step">Réponse {{ turn() }} / {{ maxTurns() }}</span>
+      <div class="meter" role="progressbar" aria-label="Niveau de suspicion" [attr.aria-valuenow]="suspicion()" aria-valuemin="0" aria-valuemax="100">
         <div class="meter-fill" [class.ai]="isAiLean()" [style.width.%]="suspicion()"></div>
       </div>
-      <span class="suspicion-label">{{ isAiLean() ? '🤖' : '🧑' }} Suspicion {{ suspicion() }}%</span>
+      <span class="suspicion-label">Suspicion {{ suspicion() }} % &middot; {{ isAiLean() ? 'IA probable' : 'Humain probable' }}</span>
     </div>
   }
 
   <div class="messages-container" #messagesContainer aria-live="polite">
     @for (msg of messages(); track msg.id) {
       <div class="message" [class.me]="msg.kind === 'me'" [class.sys]="msg.kind === 'sys'">
-        @if (msg.kind !== 'sys') {
-          <div class="message-avatar" aria-hidden="true">{{ msg.kind === 'me' ? 'U' : '🕵️' }}</div>
+        @if (msg.kind === 'bot') {
+          <div class="message-avatar bot-avatar" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="icon"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+          </div>
+        } @else if (msg.kind === 'me') {
+          <div class="message-avatar user-avatar" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="icon"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>
+          </div>
         }
         <div class="message-bubble">{{ msg.text }}</div>
       </div>
     }
 
     @if (thinking()) {
-      <div class="message sys"><div class="message-bubble typing">{{ thinking() }}</div></div>
+      <div class="message sys">
+        <div class="message-bubble typing"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> {{ thinking() }}</div>
+      </div>
     }
 
     @if (verdict(); as v) {
       <section class="verdict" [class.ia]="v.label === 'IA'" [class.humain]="v.label === 'Humain'">
-        <h2>
-          @if (v.label === 'IA') { 🤖 Verdict : tu es une IA }
-          @else if (v.label === 'Humain') { 🧑 Verdict : tu es humain }
-          @else { ❓ Verdict : indéterminé }
-        </h2>
-        <small>Suspicion {{ v.suspicion }}% · confiance {{ v.confidence }}%@if (v.quit) { · interrogatoire interrompu }</small>
+        <div class="verdict-head">
+          <span class="verdict-tag">Verdict</span>
+          <h2>
+            @if (v.label === 'IA') { Vous êtes une IA }
+            @else if (v.label === 'Humain') { Vous êtes humain }
+            @else { Verdict indéterminé }
+          </h2>
+        </div>
+        <div class="verdict-stats">
+          <div><strong>{{ v.suspicion }} %</strong><span>Suspicion</span></div>
+          <div><strong>{{ v.confidence }} %</strong><span>Confiance</span></div>
+          @if (v.quit) { <div><strong>Interrompu</strong><span>Interrogatoire</span></div> }
+        </div>
         <p>{{ v.summary }}</p>
         @if (v.evidence.length) {
+          <h3>Indices relevés</h3>
           <ul>
             @for (ev of v.evidence; track $index) {
-              <li [class]="ev.type">Réponse {{ ev.round }} : {{ ev.text }}</li>
+              <li [class]="ev.type"><span class="chip">{{ ev.type === 'ia' ? 'IA' : 'Humain' }}</span> Réponse {{ ev.round }} : {{ ev.text }}</li>
             }
           </ul>
         }
         <div class="punch">{{ v.punchline }}</div>
-        <button type="button" class="primary-button" (click)="replay()">🔁 Rejouer</button>
+        <button type="button" class="primary-button" (click)="replay()">
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          Rejouer
+        </button>
       </section>
     }
 
     @if (!started()) {
       <div class="start-box">
-        <div class="hero-emoji" aria-hidden="true">🕵️‍♂️</div>
-        <h2>Es-tu humain… ou une IA déguisée ?</h2>
-        <p>L’inspecteur te soupçonne. Convaincs-le en 5 à 8 réponses.</p>
-        <button type="button" class="primary-button" [disabled]="busy()" (click)="start()">🔎 Commencer l'interrogatoire</button>
-        <p class="hint">Réponds toi-même ou fais répondre une IA pour le tromper.</p>
+        <div class="hero-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="icon"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/><path d="M8.5 11l1.8 1.8L13.8 9"/></svg>
+        </div>
+        <h2>Êtes-vous humain ou une IA&nbsp;?</h2>
+        <p>L’inspecteur vous soupçonne. Convainquez-le en 5 à 8 réponses, seul ou avec l’aide d’une IA.</p>
+        <button type="button" class="primary-button" [disabled]="busy()" (click)="start()">
+          Commencer l'interrogatoire
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+        </button>
+        <ul class="features">
+          <li>5 à 8 questions</li>
+          <li>Verdict argumenté</li>
+          <li>Quittez à tout moment</li>
+        </ul>
       </div>
     }
   </div>
@@ -84,12 +116,19 @@
           (keydown.enter)="onKeydown($event)"
           (paste)="onPaste()"
           [disabled]="busy()"
-          placeholder="Ta réponse… (Entrée pour envoyer, Maj+Entrée pour une nouvelle ligne)"
+          aria-label="Votre réponse"
+          placeholder="Votre réponse… (Entrée pour envoyer, Maj+Entrée pour un retour à la ligne)"
         ></textarea>
-        <button type="submit" class="send-button" [disabled]="!answer().trim() || busy()" aria-label="Envoyer la réponse">Envoyer</button>
+        <button type="submit" class="send-button" [disabled]="!answer().trim() || busy()" aria-label="Envoyer la réponse">
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+          <span class="send-label">Envoyer</span>
+        </button>
       </div>
-      <button type="button" class="secondary-button ai-button" [disabled]="busy()" (click)="aiAnswer()"
-        title="Une IA répond à ta place pour tenter de duper le détective">🤖 Laisser une IA répondre</button>
+      <button type="button" class="ghost-button ai-button" [disabled]="busy()" (click)="aiAnswer()"
+        title="Une IA répond à votre place pour tenter de duper le détective">
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4"/><circle cx="9" cy="13" r="1"/><circle cx="15" cy="13" r="1"/></svg>
+        Laisser une IA répondre
+      </button>
     </form>
   }
 </div>
