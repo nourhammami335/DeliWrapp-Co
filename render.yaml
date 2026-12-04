@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: deliwrapp-detective
+    runtime: node
+    plan: free
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: GROK_API_KEY
+        sync: false   # à saisir dans le tableau de bord Render (jamais dans le code)

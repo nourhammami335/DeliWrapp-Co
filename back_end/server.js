@@ -334,7 +334,12 @@ async function complete(req, messages, { temperature = 0.8, maxTokens = 400 } = 
 }
 
 app.use('/api/detective', createDetectiveRouter({ complete, isConfigured: (req) => !!resolveApiKey(req) }));
-app.use(express.static(path.join(__dirname, '..', 'front_end')));
+// Sert le front Angular compilé (ng build) s'il existe, sinon la page HTML de secours.
+const angularDist = path.join(__dirname, '..', 'front_end', 'front_end', 'dist', 'front_end', 'browser');
+const staticDir = require('fs').existsSync(path.join(angularDist, 'index.html'))
+  ? angularDist
+  : path.join(__dirname, '..', 'front_end');
+app.use(express.static(staticDir));
 
 app.get('/api/health', handleHealth);
 app.get('/api/models', handleModels);

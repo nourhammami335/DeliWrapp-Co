@@ -2,8 +2,9 @@
   "name": "deliwrapp-co",
   "private": true,
   "scripts": {
-    "install:all": "npm --prefix back_end install",
-    "start": "npm --prefix back_end start",
+    "install:all": "npm --prefix back_end install && npm --prefix front_end/front_end install --legacy-peer-deps",
+    "build": "npm --prefix back_end install && npm --prefix front_end/front_end install --include=dev --legacy-peer-deps && npm --prefix front_end/front_end run build",
+    "start": "node back_end/server.js",
     "test": "npm --prefix back_end test"
   }
 }

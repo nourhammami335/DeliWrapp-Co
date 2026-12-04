@@ -54,7 +54,9 @@ const API_KEY_STORAGE = 'detectiveApiKey';
 export class DetectiveService {
   private readonly http = inject(HttpClient);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
-  private readonly base = 'http://localhost:3000/api/detective';
+  // En local (ng serve sur :4200) le back tourne sur :3000 ; en production, le back sert aussi le front (même origine).
+  private readonly base =
+    this.isBrowser && location.port === '4200' ? 'http://localhost:3000/api/detective' : '/api/detective';
 
   getApiKey(): string {
     return this.isBrowser ? (localStorage.getItem(API_KEY_STORAGE) ?? '') : '';

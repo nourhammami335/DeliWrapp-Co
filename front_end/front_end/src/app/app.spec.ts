@@ -30,7 +30,7 @@ describe('App (Inspecteur Turing)', () => {
     const el = fixture.nativeElement as HTMLElement;
     (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Commencer')) as HTMLButtonElement).click();
 
-    const req = httpMock.expectOne('http://localhost:3000/api/detective/start');
+    const req = httpMock.expectOne('/api/detective/start');
     req.flush({ sessionId: 's1', maxTurns: 6, turn: 0, intro: 'Bienvenue', question: 'Première question ?', llmConfigured: true });
     fixture.detectChanges();
     await fixture.whenStable();

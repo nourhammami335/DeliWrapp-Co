@@ -20,3 +20,12 @@ Une clé peut aussi être saisie dans la page via le bouton « 🔑 Clé API ».
 ```bash
 cd back_end && npm test
 ```
+
+## Déploiement gratuit (Render)
+
+1. Render > New > Web Service > dépôt `DeliWrapp-Co`, branche `main`, plan Free.
+2. Build Command : `npm run build` — Start Command : `npm start`.
+3. Variable d'environnement `GROK_API_KEY` (clé xAI `xai-...` ou Groq `gsk_...`).
+4. Le back sert aussi le front Angular compilé : une seule URL.
+
+Le plan gratuit s'endort après inactivité (premier chargement lent).
